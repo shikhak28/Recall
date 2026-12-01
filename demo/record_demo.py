@@ -55,10 +55,14 @@ def main():
 
         def idle():
             # wait until Streamlit has finished rerunning (no spinner, status widget gone)
-            page.wait_for_timeout(600)
-            page.wait_for_selector("[data-testid='stSpinner']", state="detached")
-            page.wait_for_selector("[data-testid='stStatusWidget']", state="detached")
+            page.wait_for_timeout(800)
+            try:
+                page.wait_for_selector("[data-testid='stSpinner']", state="detached", timeout=120_000)
+            except Exception:
+                print("  (spinner still visible, continuing)", flush=True)
+            page.wait_for_timeout(500)
 
+        print("opening", a.url, flush=True)
         page.goto(a.url)
         page.get_by_role("heading", name="Recall").first.wait_for()
         idle()
@@ -67,6 +71,7 @@ def main():
 
         search_tab = page.get_by_role("tab", name="Search")
         for text, mode, query in STEPS:
+            print(text, flush=True)
             search_tab.click()
             caption(text)
             page.locator("[data-testid='stSidebar']").get_by_text(mode, exact=True).click()
