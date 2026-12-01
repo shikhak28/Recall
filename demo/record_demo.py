@@ -107,14 +107,14 @@ def main():
             page.get_by_role("tab", name="Sensitive files").click()
             idle()
             pause(page, 2.5)
-            exp = page.locator("[data-testid='stExpander'] summary")
+            exp = page.locator("[data-testid='stExpander'] summary >> visible=true")
             if exp.count():
                 exp.first.click()
                 pause(page, 3)
                 caption("6 · The owner can reveal the values on screen (never sent anywhere)")
                 page.locator("[data-testid='stSidebar']").get_by_text("Show sensitive values").click()
                 idle()
-                page.locator("[data-testid='stExpander'] summary").first.click()
+                page.locator("[data-testid='stExpander'] summary >> visible=true").first.click()
                 pause(page, 3)
                 page.locator("[data-testid='stSidebar']").get_by_text("Show sensitive values").click()
                 idle()
@@ -125,6 +125,7 @@ def main():
             idle()
             pause(page, 5)
 
+        page.set_default_timeout(20_000)  # the searches are done: a stuck click must not freeze the video
         print("6 · Sensitive files", flush=True)
         step(sensitive, "sensitive")
         print("7 · Privacy ledger", flush=True)
