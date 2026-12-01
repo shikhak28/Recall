@@ -9,6 +9,7 @@ Edit STEPS below to change the questions. Each caption is shown at the top of th
 import argparse
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -49,7 +50,7 @@ def main():
         size = {"width": 1366, "height": 800}
         ctx = browser.new_context(viewport=size, record_video_dir=str(OUT / "_video"), record_video_size=size)
         page = ctx.new_page()
-        page.set_default_timeout(180_000)  # first search loads the models
+        page.set_default_timeout(90_000)  # first search loads the models
 
         caption = lambda t: page.evaluate(CAPTION_JS, t)
 
@@ -57,7 +58,7 @@ def main():
             # wait until Streamlit has finished rerunning (no spinner, status widget gone)
             page.wait_for_timeout(800)
             try:
-                page.wait_for_selector("[data-testid='stSpinner']", state="detached", timeout=120_000)
+                page.wait_for_selector("[data-testid='stSpinner']", state="detached", timeout=90_000)
             except Exception:
                 print("  (spinner still visible, continuing)", flush=True)
             page.wait_for_timeout(500)
@@ -69,9 +70,17 @@ def main():
         caption("Recall: find anything you saved, by what it said or what it shows")
         pause(page, 4)
 
+        def step(fn, label):
+            t = time.time()
+            try:
+                fn()
+                print(f"  ok ({time.time() - t:.0f}s)", flush=True)
+            except Exception as e:
+                print(f"  SKIPPED after {time.time() - t:.0f}s: {str(e).splitlines()[0][:160]}", flush=True)
+
         search_tab = page.get_by_role("tab", name="Search")
-        for text, mode, query in STEPS:
-            print(text, flush=True)
+
+        def do_search(text, mode, query):
             search_tab.click()
             caption(text)
             page.locator("[data-testid='stSidebar']").get_by_text(mode, exact=True).click()
@@ -89,28 +98,42 @@ def main():
             pause(page, 4.5)
             page.mouse.wheel(0, -250)
 
-        caption("6 · NEW: files with ID numbers, cards or passwords are flagged; values stay masked")
-        page.get_by_role("tab", name="Sensitive files").click()
-        idle()
-        pause(page, 2.5)
-        exp = page.locator("[data-testid='stExpander'] summary")
-        if exp.count():
-            exp.first.click()
-            pause(page, 3)
-            caption("6 · The owner can reveal the values on screen (never sent anywhere)")
-            page.locator("[data-testid='stSidebar']").get_by_text("Show sensitive values").click()
-            idle()
-            page.locator("[data-testid='stExpander'] summary").first.click()
-            pause(page, 3)
-            page.locator("[data-testid='stSidebar']").get_by_text("Show sensitive values").click()
-            idle()
+        for text, mode, query in STEPS:
+            print(text, flush=True)
+            step(lambda: do_search(text, mode, query), text)
 
-        caption("7 · Privacy ledger: everything that left the device")
-        page.get_by_role("tab", name="Privacy ledger").click()
-        idle()
-        pause(page, 5)
-        caption("")
-        pause(page, 1)
+        def sensitive():
+            caption("6 · NEW: files with ID numbers, cards or passwords are flagged; values stay masked")
+            page.get_by_role("tab", name="Sensitive files").click()
+            idle()
+            pause(page, 2.5)
+            exp = page.locator("[data-testid='stExpander'] summary")
+            if exp.count():
+                exp.first.click()
+                pause(page, 3)
+                caption("6 · The owner can reveal the values on screen (never sent anywhere)")
+                page.locator("[data-testid='stSidebar']").get_by_text("Show sensitive values").click()
+                idle()
+                page.locator("[data-testid='stExpander'] summary").first.click()
+                pause(page, 3)
+                page.locator("[data-testid='stSidebar']").get_by_text("Show sensitive values").click()
+                idle()
+
+        def ledger():
+            caption("7 · Privacy ledger: everything that left the device")
+            page.get_by_role("tab", name="Privacy ledger").click()
+            idle()
+            pause(page, 5)
+
+        print("6 · Sensitive files", flush=True)
+        step(sensitive, "sensitive")
+        print("7 · Privacy ledger", flush=True)
+        step(ledger, "ledger")
+        try:
+            caption("")
+            pause(page, 1)
+        except Exception:
+            pass
 
         video = page.video.path()
         ctx.close()
