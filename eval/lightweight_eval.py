@@ -106,7 +106,9 @@ def ocr_eval(corpus, n):
     out = []
     for mt in (ModelType.MOBILE, ModelType.SERVER):
         r0 = rss_mb()
-        extract._ocr = RapidOCR(params={"Rec.lang_type": LangRec.EN, "Rec.ocr_version": OCRVersion.PPOCRV5, "Rec.model_type": mt,
+        # PP-OCRv5 ships its big "server" recognizer only as the Chinese+English model, so that is the comparison.
+        lang = LangRec.EN if mt == ModelType.MOBILE else LangRec.CH
+        extract._ocr = RapidOCR(params={"Rec.lang_type": lang, "Rec.ocr_version": OCRVersion.PPOCRV5, "Rec.model_type": mt,
                                         "Global.use_cls": False, "Global.log_level": "error"})
         rec, ok, secs = [], 0, []
         for name, v in items:
@@ -118,7 +120,7 @@ def ocr_eval(corpus, n):
             tr = sum(t in got for t in truth) / max(1, len(truth))
             rec.append(tr)
             ok += tr >= 0.9
-        row = {"ocr_rec_model": mt.value, "images": len(items), "token_recall": round(statistics.mean(rec), 3),
+        row = {"ocr_rec_model": f"{mt.value} ({lang.value})", "images": len(items), "token_recall": round(statistics.mean(rec), 3),
                "success_rate": round(ok / len(items), 3), "s_per_image": round(statistics.mean(secs[1:]), 2),
                "RAM_MB": rss_mb() - r0}
         print(json.dumps(row), flush=True)
