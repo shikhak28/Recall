@@ -9,3 +9,6 @@ eval/data/
 .pytest_cache/
 eval/*_log.txt
 eval/sensitive_positives/
+demo/_video/
+demo/*.webm
+demo/*.mp4
